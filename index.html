@@ -3,14 +3,23 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bitácora Piscina</title>
+<!-- App instalable: ícono y modo pantalla completa -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0b7bb5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Piscinas">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 :root{--bg:#f3f7fa;--card:#fff;--ink:#14212b;--mut:#5b6b78;--pri:#0b7bb5;--ok:#067647;--warn:#b54708;--bad:#b42318;--line:#d9e2e8}
 @media(prefers-color-scheme:dark){:root{--bg:#0f1a22;--card:#17252f;--ink:#e8f0f5;--mut:#9fb2bf;--pri:#4cb3e6;--ok:#47cd89;--warn:#f79009;--bad:#f97066;--line:#2a3b47}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:90px}
-header{background:var(--pri);color:#fff;padding:14px 16px;position:sticky;top:0;z-index:5}
+header{background:var(--pri);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;position:sticky;top:0;z-index:5}
 header h1{margin:0;font-size:18px}
 main{max-width:640px;margin:0 auto;padding:12px 16px}
 section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
@@ -34,7 +43,7 @@ textarea{min-height:80px}
 .btn{border:0;border-radius:10px;padding:12px 16px;font:inherit;font-weight:600;cursor:pointer;background:var(--pri);color:#fff}
 .btn.sec{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 .btn.sm{padding:8px 12px;font-size:14px}
-.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;justify-content:center;z-index:6}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;z-index:6}
 .bar .btn{flex:1;max-width:300px}
 .prod{display:grid;grid-template-columns:1fr 80px 80px 36px;gap:6px;margin:6px 0}
 .msg{padding:10px 12px;border-radius:8px;margin:10px 0;font-size:14px}
@@ -514,6 +523,11 @@ $('btnResumen').onclick = async () => {
 $('btnNuevaVisita').onclick = () => { if ($('btnNuevaVisita').dataset.arm) { limpiar(true); delete $('btnNuevaVisita').dataset.arm; $('btnNuevaVisita').textContent = 'Limpiar'; msg(''); }
   else { $('btnNuevaVisita').dataset.arm = 1; $('btnNuevaVisita').textContent = 'Toca otra vez para borrar'; setTimeout(() => { delete $('btnNuevaVisita').dataset.arm; $('btnNuevaVisita').textContent = 'Limpiar'; }, 3000); } };
 document.addEventListener('input', e => { if (e.target.id === 'tecnico') lsSet('bitacora_tecnico', e.target.value); if (e.target.closest('#app') && !e.target.closest('#piscinaForm')) save(); });
+
+// Registrar el service worker solo en la versión publicada (no dentro de Apps Script)
+if (!enAppsScript && 'serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 
 (async function init() {
   let req = false;
