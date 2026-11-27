@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bitácora Piscina</title>
+<style>
+:root{--bg:#f3f7fa;--card:#fff;--ink:#14212b;--mut:#5b6b78;--pri:#0b7bb5;--ok:#067647;--warn:#b54708;--bad:#b42318;--line:#d9e2e8}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1a22;--card:#17252f;--ink:#e8f0f5;--mut:#9fb2bf;--pri:#4cb3e6;--ok:#47cd89;--warn:#f79009;--bad:#f97066;--line:#2a3b47}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:90px}
+header{background:var(--pri);color:#fff;padding:14px 16px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:18px}
+main{max-width:640px;margin:0 auto;padding:12px 16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+section h2{margin:0 0 10px;font-size:15px;color:var(--pri);text-transform:uppercase;letter-spacing:.04em}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
+textarea{min-height:80px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:9px 14px;font:inherit;cursor:pointer}
+.chip.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.chip.on.bad{background:var(--bad);border-color:var(--bad)}
+.chip.on.warn{background:var(--warn);border-color:var(--warn)}
+.chip.on.good{background:var(--ok);border-color:var(--ok)}
+.eq{padding:8px 0;border-bottom:1px solid var(--line)}.eq:last-child{border:0}
+.eq b{display:block;margin-bottom:6px;font-weight:600}
+.med{display:grid;grid-template-columns:1fr 110px 110px;gap:8px;align-items:center;margin:8px 0}
+.med small{color:var(--mut);display:block}
+.badge{font-size:12px;font-weight:700;text-align:center}
+.badge.ok{color:var(--ok)}.badge.bad{color:var(--bad)}
+.btn{border:0;border-radius:10px;padding:12px 16px;font:inherit;font-weight:600;cursor:pointer;background:var(--pri);color:#fff}
+.btn.sec{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.btn.sm{padding:8px 12px;font-size:14px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;justify-content:center;z-index:6}
+.bar .btn{flex:1;max-width:300px}
+.prod{display:grid;grid-template-columns:1fr 80px 80px 36px;gap:6px;margin:6px 0}
+.msg{padding:10px 12px;border-radius:8px;margin:10px 0;font-size:14px}
+.msg.ok{background:#ecfdf3;color:#067647}.msg.err{background:#fef3f2;color:#b42318}
+.hide{display:none!important}
+.pool{background:var(--bg);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:14px;color:var(--mut)}
+.fotos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.fotos div{position:relative}.fotos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}
+.fotos button{position:absolute;top:4px;right:4px;border:0;border-radius:50%;width:28px;height:28px;background:rgba(0,0,0,.6);color:#fff;font-size:14px}
+#firma{width:100%;height:160px;background:#fff;border:1px dashed var(--line);border-radius:8px;touch-action:none;display:block}
+</style>
+</head>
+<body>
+<header><h1>🏊 Bitácora de piscina</h1></header>
+<main>
+
+<!-- PIN -->
+<section id="pinBox" class="hide">
+  <h2>Acceso</h2>
+  <label>Clave</label>
+  <input id="pin" type="password" autocomplete="off" autocapitalize="off">
+  <div id="pinErr" class="msg err hide"></div>
+  <p><button class="btn" id="pinOk">Entrar</button></p>
+</section>
+
+<div id="app" class="hide">
+
+<!-- Piscina -->
+<section>
+  <h2>Piscina</h2>
+  <select id="piscinaSel"></select>
+  <div class="pool" id="piscinaInfo"></div>
+  <p style="margin:10px 0 0">
+    <button class="btn sec sm" id="btnNueva">＋ Nueva piscina</button>
+    <button class="btn sec sm" id="btnEditar">✎ Editar</button>
+    <button class="btn sec sm" id="btnResumenOpen">📊 Resumen mensual</button>
+  </p>
+  <div id="resumenBox" class="hide">
+    <label>Mes</label>
+    <div class="row"><input id="resMes" type="month"><button class="btn" id="btnResumen" style="flex:0 0 auto">Generar PDF</button></div>
+    <div id="resMsg"></div>
+  </div>
+  <div id="piscinaForm" class="hide">
+    <label>Cliente / lugar *</label><input id="p_cliente">
+    <label>Dirección *</label><input id="p_direccion">
+    <label>Teléfono</label><input id="p_telefono" inputmode="tel">
+    <div class="row">
+      <div><label>Volumen (m³)</label><input id="p_volumen" inputmode="decimal"></div>
+      <div><label>Tipo de filtro</label><input id="p_filtro" placeholder="Arena, cartucho…"></div>
+    </div>
+    <label>Sistema de desinfección</label><input id="p_desinfeccion" placeholder="Cloro, sal, UV…">
+    <p><button class="btn" id="btnGuardarPiscina">Guardar piscina</button>
+    <button class="btn sec" id="btnCancelarPiscina">Cancelar</button></p>
+  </div>
+</section>
+
+<!-- Visita -->
+<section>
+  <h2>Datos de la visita</h2>
+  <div class="row">
+    <div><label>Fecha</label><input id="fecha" type="date"></div>
+    <div><label>Técnico</label><input id="tecnico" placeholder="Nombre"></div>
+  </div>
+  <div class="row">
+    <div><label>Hora llegada</label><input id="horaInicio" type="time"></div>
+    <div><label>Hora salida</label><input id="horaFin" type="time"></div>
+  </div>
+  <label>Tipo de visita</label>
+  <div class="chips" id="tipo"></div>
+</section>
+
+<section><h2>Mediciones</h2><div id="mediciones"></div></section>
+<section><h2>Estado del agua</h2><div id="agua"></div></section>
+<section><h2>Tareas realizadas</h2><div class="chips" id="tareas"></div></section>
+<section><h2>Equipos</h2><div id="equipos"></div></section>
+
+<section>
+  <h2>Productos químicos</h2>
+  <div id="productos"></div>
+  <button class="btn sec sm" id="btnProd">＋ Agregar producto</button>
+</section>
+
+<section>
+  <h2>Fotos</h2>
+  <p style="margin:0;color:var(--mut);font-size:13px">Hasta 8 fotos (antes / después, fallas, equipos).</p>
+  <div class="fotos" id="fotos"></div>
+  <label class="btn sec sm" style="display:inline-block;color:var(--ink);margin:0">📷 Agregar foto
+    <input id="fotoInput" type="file" accept="image/*" multiple class="hide">
+  </label>
+</section>
+
+<section>
+  <h2>Observaciones y cierre</h2>
+  <label>Observaciones</label><textarea id="obs"></textarea>
+  <label>Recomendaciones al cliente</label><textarea id="reco"></textarea>
+  <label>Estado general</label><div class="chips" id="estadoGeneral"></div>
+  <div class="row">
+    <div><label>Próxima visita</label><input id="proxima" type="date"></div>
+    <div><label>Atendido por (cliente)</label><input id="recibe"></div>
+  </div>
+  <label>Firma del cliente</label>
+  <canvas id="firma"></canvas>
+  <p style="margin:6px 0 0"><button class="btn sec sm" id="btnBorrarFirma">Borrar firma</button></p>
+</section>
+
+<div id="msg"></div>
+</div>
+</main>
+
+<div class="bar hide" id="bar">
+  <button class="btn sec" id="btnNuevaVisita">Limpiar</button>
+  <button class="btn" id="btnEnviar">Enviar a Drive</button>
+</div>
+
+<script>
+/* ------------ Configuración del formulario ------------ */
+const TIPOS = ['Mantención','Revisión','Reparación','Emergencia'];
+const MED = [
+  {k:'ph', n:'pH', u:'', min:7.2, max:7.6},
+  {k:'cloro', n:'Cloro libre', u:'ppm', min:1.0, max:2.0},
+  {k:'cloroTotal', n:'Cloro total', u:'ppm'},
+  {k:'alcal', n:'Alcalinidad total', u:'ppm', min:80, max:120},
+  {k:'dureza', n:'Dureza cálcica', u:'ppm', min:200, max:400},
+  {k:'cianurico', n:'Ácido cianúrico', u:'ppm', min:30, max:50},
+  {k:'temp', n:'Temperatura agua', u:'°C'},
+  {k:'presion', n:'Presión filtro', u:'bar'}
+];
+const AGUA = [
+  {k:'claridad', n:'Claridad', o:['Cristalina','Ligeramente turbia','Turbia','Muy turbia']},
+  {k:'color', n:'Color', o:['Normal','Verdosa','Amarillenta','Café/oxidada']},
+  {k:'algas', n:'Algas', o:['No hay','Trazas','Presentes','Abundantes']},
+  {k:'nivel', n:'Nivel de agua', o:['Bajo','Normal','Alto']},
+  {k:'olor', n:'Olor a cloro fuerte', o:['No','Sí']}
+];
+const TAREAS = ['Aspirado de fondo','Cepillado de paredes','Limpieza de skimmers','Limpieza canasto de bomba','Limpieza de prefiltro','Retrolavado de filtro','Limpieza línea de agua','Limpieza de rejillas/rebalse','Limpieza de cubierta/entorno','Ajuste de pH','Ajuste de cloro','Tratamiento de algas','Choque de cloro','Reposición de agua','Revisión de cobertor'];
+const EQUIPOS = ['Bomba','Filtro','Clorador / dosificador','Calefacción / bomba de calor','Iluminación','Válvulas y cañerías','Tablero eléctrico','Limpiafondos automático','Cobertor'];
+const EQ_ESTADOS = ['OK','Atención','Falla','No aplica'];
+const PRODUCTOS = ['Cloro granulado','Cloro tabletas','Cloro líquido','pH menos','pH más','Alguicida','Clarificante','Elevador de alcalinidad','Estabilizador (ác. cianúrico)','Sal','Otro'];
+const GENERAL = ['Óptimo','Aceptable','Requiere atención'];
+
+/* ------------ Estado ------------ */
+const S = {pin:'', piscinas:[], piscinaId:'', editId:null, visitId:'', tipo:'Mantención', agua:{}, tareas:[], equipos:{}, estadoGeneral:'', productos:[], fotos:[], firmado:false};
+const MAX_FOTOS = 8;
+const $ = id => document.getElementById(id);
+const lsGet = k => { try { return localStorage.getItem(k); } catch(e){ return null; } };
+const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e){} };
+const lsDel = k => { try { localStorage.removeItem(k); } catch(e){} };
+// Dentro de Apps Script usa google.script.run; fuera (GitHub Pages) llama a la API por fetch
+const API_URL = 'https://script.google.com/macros/s/AKfycbyVfiSnkWfohrgou7wzMBgc8IOB3hu8Z3TYwYW1RD62sd_xwFMLgt3YmqQhAHxHOXFBtQ/exec';
+const enAppsScript = !!(window.google && google.script && google.script.run);
+const run = (fn, ...args) => enAppsScript
+  ? new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(e => rej(new Error(e.message || e))) [fn](...args))
+  : fetch(API_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({action:fn, args})})
+      .then(r => { if (!r.ok) throw new Error('Error de conexión (' + r.status + ')'); return r.json(); })
+      .then(j => { if (!j.ok) throw new Error(j.error); return j.data; }, e => { throw new Error(/fetch|network/i.test(e.message) ? 'Sin conexión a internet' : e.message); });
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'v' + Date.now() + Math.random().toString(16).slice(2));
+const hoy = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
+
+/* ------------ Construcción de UI ------------ */
+function chips(el, options, isOn, onPick, cls) {
+  el.innerHTML = '';
+  options.forEach(o => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip' + (isOn(o) ? ' on ' + (cls ? cls(o) : '') : '');
+    b.textContent = o;
+    b.onclick = () => { onPick(o); chips(el, options, isOn, onPick, cls); save(); };
+    el.appendChild(b);
+  });
+}
+const eqCls = o => o === 'OK' ? 'good' : o === 'Atención' ? 'warn' : o === 'Falla' ? 'bad' : '';
+
+function build() {
+  chips($('tipo'), TIPOS, o => S.tipo === o, o => S.tipo = o);
+  $('mediciones').innerHTML = MED.map(m => `
+    <div class="med">
+      <div>${m.n}${m.u ? ' ('+m.u+')' : ''}${m.min !== undefined ? `<small>Rango ${m.min} – ${m.max}</small>` : ''}</div>
+      <input id="m_${m.k}" inputmode="decimal" placeholder="—">
+      <div class="badge" id="b_${m.k}"></div>
+    </div>`).join('') +
+    `<label>Retrolavado realizado</label><div class="chips" id="retro"></div>`;
+  MED.forEach(m => $('m_'+m.k).addEventListener('input', () => { badge(m); save(); }));
+  $('agua').innerHTML = AGUA.map(a => `<label>${a.n}</label><div class="chips" id="a_${a.k}"></div>`).join('');
+  AGUA.forEach(a => chips($('a_'+a.k), a.o, o => S.agua[a.k] === o, o => S.agua[a.k] = (S.agua[a.k] === o ? '' : o)));
+  chips($('tareas'), TAREAS, o => S.tareas.includes(o), o => {
+    S.tareas = S.tareas.includes(o) ? S.tareas.filter(x => x !== o) : S.tareas.concat(o);
+  });
+  $('equipos').innerHTML = EQUIPOS.map((e,i) => `<div class="eq"><b>${e}</b><div class="chips" id="e_${i}"></div></div>`).join('');
+  EQUIPOS.forEach((e,i) => chips($('e_'+i), EQ_ESTADOS, o => S.equipos[e] === o, o => S.equipos[e] = (S.equipos[e] === o ? '' : o), eqCls));
+  chips($('estadoGeneral'), GENERAL, o => S.estadoGeneral === o, o => S.estadoGeneral = (S.estadoGeneral === o ? '' : o),
+        o => o === 'Óptimo' ? 'good' : o === 'Aceptable' ? 'warn' : 'bad');
+  renderProductos();
+}
+
+function badge(m) {
+  const el = $('b_'+m.k), v = parseFloat(String($('m_'+m.k).value).replace(',', '.'));
+  if (m.min === undefined || isNaN(v)) { el.textContent = ''; el.className = 'badge'; return; }
+  const ok = v >= m.min && v <= m.max;
+  el.textContent = ok ? 'En rango' : 'Fuera de rango';
+  el.className = 'badge ' + (ok ? 'ok' : 'bad');
+}
+
+function renderProductos() {
+  $('productos').innerHTML = S.productos.map((p,i) => `
+    <div class="prod">
+      <select data-i="${i}" data-f="n">${PRODUCTOS.map(o => `<option${o===p.n?' selected':''}>${o}</option>`).join('')}</select>
+      <input data-i="${i}" data-f="c" inputmode="decimal" placeholder="Cant." value="${p.c||''}">
+      <select data-i="${i}" data-f="u">${['kg','g','L','ml','un'].map(o => `<option${o===p.u?' selected':''}>${o}</option>`).join('')}</select>
+      <button class="btn sec sm" data-del="${i}">✕</button>
+    </div>`).join('');
+  $('productos').querySelectorAll('[data-f]').forEach(el => el.onchange = el.oninput = () => { S.productos[el.dataset.i][el.dataset.f] = el.value; save(); });
+  $('productos').querySelectorAll('[data-del]').forEach(el => el.onclick = () => { S.productos.splice(el.dataset.del,1); renderProductos(); save(); });
+}
+
+/* ------------ Piscinas ------------ */
+function renderPiscinas() {
+  const sel = $('piscinaSel');
+  sel.innerHTML = S.piscinas.map(p => `<option value="${p.id}">${p.cliente} — ${p.direccion}</option>`).join('');
+  if (!S.piscinas.find(p => p.id === S.piscinaId)) S.piscinaId = S.piscinas[0] ? S.piscinas[0].id : '';
+  sel.value = S.piscinaId;
+  const p = cur();
+  $('piscinaInfo').textContent = p ? [p.telefono, p.volumen_m3 && p.volumen_m3+' m³', p.filtro && 'Filtro: '+p.filtro, p.desinfeccion && p.desinfeccion].filter(Boolean).join(' · ') || 'Sin datos adicionales' : 'No hay piscinas';
+}
+const cur = () => S.piscinas.find(p => p.id === S.piscinaId);
+
+function abrirPiscinaForm(p) {
+  S.editId = p ? p.id : null;
+  $('p_cliente').value = p ? p.cliente : ''; $('p_direccion').value = p ? p.direccion : '';
+  $('p_telefono').value = p ? p.telefono : ''; $('p_volumen').value = p ? p.volumen_m3 : '';
+  $('p_filtro').value = p ? p.filtro : ''; $('p_desinfeccion').value = p ? p.desinfeccion : '';
+  $('piscinaForm').classList.remove('hide');
+}
+
+/* ------------ Fotos ------------ */
+function comprimir(file) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const max = 1200, k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      res(c.toDataURL('image/jpeg', 0.7));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('No se pudo leer la imagen')); };
+    img.src = url;
+  });
+}
+function renderFotos() {
+  $('fotos').innerHTML = S.fotos.map((f,i) => `<div><img src="${f}"><button type="button" data-f="${i}">✕</button></div>`).join('');
+  $('fotos').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { S.fotos.splice(b.dataset.f, 1); renderFotos(); guardarFotos(); });
+}
+// Las fotos se guardan aparte del borrador; si no caben en el teléfono, siguen en memoria hasta enviar
+function guardarFotos() { lsSet('bitacora_fotos', JSON.stringify(S.fotos)); }
+function restaurarFotos() { try { S.fotos = JSON.parse(lsGet('bitacora_fotos') || '[]'); } catch(e) { S.fotos = []; } renderFotos(); }
+
+/* ------------ Firma ------------ */
+const Firma = {
+  init() {
+    const c = $('firma'); this.c = c;
+    const r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    c.width = r.width * dpr; c.height = r.height * dpr;
+    this.x = c.getContext('2d'); this.x.scale(dpr, dpr);
+    this.x.lineWidth = 2.2; this.x.lineCap = this.x.lineJoin = 'round'; this.x.strokeStyle = '#111';
+    const pos = e => { const b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    c.onpointerdown = e => { this.down = true; c.setPointerCapture(e.pointerId); const [a,b] = pos(e); this.x.beginPath(); this.x.moveTo(a,b); };
+    c.onpointermove = e => { if (!this.down) return; const [a,b] = pos(e); this.x.lineTo(a,b); this.x.stroke(); S.firmado = true; };
+    c.onpointerup = c.onpointercancel = () => { this.down = false; };
+  },
+  clear() { this.x.clearRect(0, 0, this.c.width, this.c.height); S.firmado = false; },
+  data() {
+    if (!S.firmado) return '';
+    // fondo blanco para que el PDF la muestre bien
+    const t = document.createElement('canvas'); t.width = this.c.width; t.height = this.c.height;
+    const g = t.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, t.width, t.height); g.drawImage(this.c, 0, 0);
+    return t.toDataURL('image/jpeg', 0.8);
+  }
+};
+
+/* ------------ Borrador local ------------ */
+function collect() {
+  const f = {};
+  ['fecha','tecnico','horaInicio','horaFin','obs','reco','proxima','recibe'].forEach(k => f[k] = $(k).value);
+  f.med = {}; MED.forEach(m => f.med[m.k] = $('m_'+m.k).value);
+  return Object.assign({}, {tipo:S.tipo, agua:S.agua, tareas:S.tareas, equipos:S.equipos, estadoGeneral:S.estadoGeneral, productos:S.productos, retro:S.retro, visitId:S.visitId, piscinaId:S.piscinaId}, {f});
+}
+function save() { lsSet('bitacora_draft', JSON.stringify(collect())); }
+function restore() {
+  let d; try { d = JSON.parse(lsGet('bitacora_draft') || 'null'); } catch(e) {}
+  if (!d) return;
+  Object.assign(S, {tipo:d.tipo||S.tipo, agua:d.agua||{}, tareas:d.tareas||[], equipos:d.equipos||{}, estadoGeneral:d.estadoGeneral||'', productos:d.productos||[], retro:d.retro, visitId:d.visitId||S.visitId});
+  if (d.piscinaId) S.piscinaId = d.piscinaId;
+  Object.keys(d.f||{}).forEach(k => { if (k !== 'med' && $(k)) $(k).value = d.f[k]; });
+  MED.forEach(m => { $('m_'+m.k).value = (d.f.med||{})[m.k] || ''; badge(m); });
+}
+function limpiar(keepTecnico) {
+  const tec = $('tecnico').value;
+  lsDel('bitacora_draft'); lsDel('bitacora_fotos');
+  Object.assign(S, {visitId:uuid(), tipo:'Mantención', agua:{}, tareas:[], equipos:{}, estadoGeneral:'', productos:[], retro:'', fotos:[]});
+  renderFotos(); Firma.clear();
+  ['horaInicio','horaFin','obs','reco','proxima','recibe'].forEach(k => $(k).value = '');
+  $('fecha').value = hoy();
+  $('tecnico').value = keepTecnico ? tec : '';
+  MED.forEach(m => { $('m_'+m.k).value = ''; badge(m); });
+  build(); setRetro(); save();
+}
+function setRetro() { chips($('retro'), ['Sí','No'], o => S.retro === o, o => S.retro = (S.retro === o ? '' : o)); }
+
+/* ------------ Envío ------------ */
+function armarInforme() {
+  const p = cur();
+  const v = id => $(id).value.trim();
+  const secciones = [];
+  secciones.push({titulo:'Datos de la visita', filas:[
+    ['Fecha', v('fecha')], ['Hora llegada / salida', (v('horaInicio')||'—') + ' / ' + (v('horaFin')||'—')],
+    ['Técnico', v('tecnico')], ['Tipo de visita', S.tipo]]});
+  const meds = [];
+  MED.forEach(m => {
+    const raw = v('m_'+m.k); if (!raw) return;
+    const n = parseFloat(raw.replace(',', '.'));
+    let est = '';
+    if (m.min !== undefined && !isNaN(n)) est = (n >= m.min && n <= m.max) ? 'En rango' : 'Fuera de rango';
+    meds.push([m.n + (m.min !== undefined ? ' (' + m.min + '–' + m.max + ')' : ''), raw + (m.u ? ' ' + m.u : ''), est]);
+  });
+  if (S.retro) meds.push(['Retrolavado realizado', S.retro]);
+  secciones.push({titulo:'Mediciones', filas: meds.length ? meds : [['Sin mediciones','']]});
+  secciones.push({titulo:'Estado del agua', filas: AGUA.filter(a => S.agua[a.k]).map(a => [a.n, S.agua[a.k]])});
+  secciones.push({titulo:'Tareas realizadas', texto: S.tareas.length ? '✔ ' + S.tareas.join('  ✔ ') : ''});
+  secciones.push({titulo:'Equipos', filas: EQUIPOS.filter(e => S.equipos[e]).map(e => [e, '', S.equipos[e]])});
+  secciones.push({titulo:'Productos químicos', filas: S.productos.filter(x => x.c).map(x => [x.n, x.c + ' ' + x.u])});
+  secciones.push({titulo:'Observaciones', texto: v('obs')});
+  secciones.push({titulo:'Recomendaciones', texto: v('reco')});
+  secciones.push({titulo:'Cierre', filas:[
+    ['Estado general', S.estadoGeneral || '—'], ['Próxima visita', v('proxima') || '—'], ['Atendido por', v('recibe') || '—']]});
+  const med = {}; MED.forEach(m => { if (v('m_'+m.k)) med[m.k] = v('m_'+m.k); });
+  return {visitId:S.visitId, piscina:p, fecha:v('fecha'), horaInicio:v('horaInicio'), tecnico:v('tecnico'), tipo:S.tipo,
+    estadoGeneral:S.estadoGeneral, secciones, med, productos:S.productos.filter(x => x.c),
+    fotos:S.fotos, firma:Firma.data(), recibe:v('recibe')};
+}
+
+function msg(t, ok) { $('msg').innerHTML = t ? `<div class="msg ${ok?'ok':'err'}">${t}</div>` : ''; }
+
+async function enviar() {
+  if (!cur()) return msg('Selecciona o crea una piscina', false);
+  if (!$('tecnico').value.trim()) return msg('Falta el nombre del técnico', false);
+  if (!$('fecha').value) return msg('Falta la fecha', false);
+  const b = $('btnEnviar'); b.disabled = true; b.textContent = 'Enviando…'; msg('');
+  try {
+    const r = await run('enviarInforme', S.pin, armarInforme());
+    msg(`✅ Informe guardado en Drive. <a href="${r.url}" target="_blank">Abrir PDF</a>`, true);
+    lsDel('bitacora_draft'); lsDel('bitacora_fotos');
+    b.textContent = 'Enviado ✔';
+    setTimeout(() => { b.disabled = false; b.textContent = 'Enviar a Drive'; }, 2500);
+  } catch (e) {
+    msg('No se pudo enviar: ' + e.message + '. Tus datos siguen guardados en el teléfono; reintenta.', false);
+    b.disabled = false; b.textContent = 'Enviar a Drive';
+  }
+}
+
+/* ------------ Arranque ------------ */
+async function cargar() {
+  try { S.piscinas = await run('getPiscinas', S.pin); }
+  catch (e) {
+    if (/PIN/.test(e.message)) { lsDel('bitacora_pin'); return pedirPin(e.message); }
+    $('pinBox').classList.add('hide'); $('app').classList.remove('hide'); return msg('Error: ' + e.message, false);
+  }
+  $('pinBox').classList.add('hide'); $('app').classList.remove('hide'); $('bar').classList.remove('hide');
+  S.visitId = uuid(); $('fecha').value = hoy();
+  build(); setRetro(); restore(); build(); setRetro(); renderPiscinas(); restaurarFotos(); Firma.init();
+  $('resMes').value = hoy().slice(0, 7);
+  const t = lsGet('bitacora_tecnico'); if (t && !$('tecnico').value) $('tecnico').value = t;
+}
+function pedirPin(err) {
+  $('pinBox').classList.remove('hide'); $('app').classList.add('hide');
+  if (err) { $('pinErr').textContent = err; $('pinErr').classList.remove('hide'); }
+}
+
+$('pinOk').onclick = () => { S.pin = $('pin').value; lsSet('bitacora_pin', S.pin); cargar(); };
+$('piscinaSel').onchange = e => { S.piscinaId = e.target.value; renderPiscinas(); save(); };
+$('btnNueva').onclick = () => abrirPiscinaForm(null);
+$('btnEditar').onclick = () => cur() && abrirPiscinaForm(cur());
+$('btnCancelarPiscina').onclick = () => $('piscinaForm').classList.add('hide');
+$('btnGuardarPiscina').onclick = async () => {
+  try {
+    const p = await run('guardarPiscina', S.pin, {id:S.editId, cliente:$('p_cliente').value.trim(), direccion:$('p_direccion').value.trim(),
+      telefono:$('p_telefono').value.trim(), volumen_m3:$('p_volumen').value.trim(), filtro:$('p_filtro').value.trim(), desinfeccion:$('p_desinfeccion').value.trim()});
+    S.piscinas = await run('getPiscinas', S.pin); S.piscinaId = p.id;
+    $('piscinaForm').classList.add('hide'); renderPiscinas(); save();
+  } catch (e) { msg(e.message, false); }
+};
+$('btnProd').onclick = () => { S.productos.push({n:PRODUCTOS[0], c:'', u:'kg'}); renderProductos(); save(); };
+$('btnEnviar').onclick = enviar;
+$('btnBorrarFirma').onclick = () => Firma.clear();
+$('fotoInput').onchange = async e => {
+  const files = Array.from(e.target.files || []);
+  for (const f of files) {
+    if (S.fotos.length >= MAX_FOTOS) { msg('Máximo ' + MAX_FOTOS + ' fotos por visita', false); break; }
+    try { S.fotos.push(await comprimir(f)); } catch (err) { msg(err.message, false); }
+  }
+  e.target.value = ''; renderFotos(); guardarFotos();
+};
+$('btnResumenOpen').onclick = () => $('resumenBox').classList.toggle('hide');
+$('btnResumen').onclick = async () => {
+  const b = $('btnResumen'), out = $('resMsg');
+  if (!cur() || !$('resMes').value) return;
+  b.disabled = true; b.textContent = 'Generando…'; out.innerHTML = '';
+  try {
+    const r = await run('resumenMensual', S.pin, S.piscinaId, $('resMes').value);
+    out.innerHTML = `<div class="msg ok">✅ Resumen con ${r.visitas} visita(s) guardado en Drive. <a href="${r.url}" target="_blank">Abrir PDF</a></div>`;
+  } catch (err) { out.innerHTML = `<div class="msg err">${err.message}</div>`; }
+  b.disabled = false; b.textContent = 'Generar PDF';
+};
+$('btnNuevaVisita').onclick = () => { if ($('btnNuevaVisita').dataset.arm) { limpiar(true); delete $('btnNuevaVisita').dataset.arm; $('btnNuevaVisita').textContent = 'Limpiar'; msg(''); }
+  else { $('btnNuevaVisita').dataset.arm = 1; $('btnNuevaVisita').textContent = 'Toca otra vez para borrar'; setTimeout(() => { delete $('btnNuevaVisita').dataset.arm; $('btnNuevaVisita').textContent = 'Limpiar'; }, 3000); } };
+document.addEventListener('input', e => { if (e.target.id === 'tecnico') lsSet('bitacora_tecnico', e.target.value); if (e.target.closest('#app') && !e.target.closest('#piscinaForm')) save(); });
+
+(async function init() {
+  let req = false;
+  try { req = await run('pinRequerido'); } catch (e) {}
+  S.pin = lsGet('bitacora_pin') || '';
+  if (req && !S.pin) pedirPin(); else cargar();
+})();
+</script>
+</body>
+</html>
