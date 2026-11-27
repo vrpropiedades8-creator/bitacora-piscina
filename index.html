@@ -40,6 +40,10 @@ textarea{min-height:80px}
 .msg{padding:10px 12px;border-radius:8px;margin:10px 0;font-size:14px}
 .msg.ok{background:#ecfdf3;color:#067647}.msg.err{background:#fef3f2;color:#b42318}
 .hide{display:none!important}
+#toast{position:fixed;left:16px;right:16px;bottom:78px;z-index:7;max-width:608px;margin:0 auto;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+#toast .msg{margin:0;font-size:15px}
+#toast a{color:inherit;font-weight:700}
+.falta{outline:3px solid var(--bad);outline-offset:2px}
 .pool{background:var(--bg);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:14px;color:var(--mut)}
 .fotos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
 .fotos div{position:relative}.fotos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}
@@ -144,6 +148,7 @@ textarea{min-height:80px}
 </div>
 </main>
 
+<div id="toast"></div>
 <div class="bar hide" id="bar">
   <button class="btn sec" id="btnNuevaVisita">Limpiar</button>
   <button class="btn" id="btnEnviar">Enviar a Drive</button>
@@ -376,13 +381,29 @@ function armarInforme() {
     fotos:S.fotos, firma:Firma.data(), recibe:v('recibe')};
 }
 
-function msg(t, ok) { $('msg').innerHTML = t ? `<div class="msg ${ok?'ok':'err'}">${t}</div>` : ''; }
+// Aviso flotante sobre la barra inferior: siempre visible. Los de error se cierran al tocarlos.
+let toastTimer;
+function msg(t, ok, ms) {
+  clearTimeout(toastTimer);
+  $('toast').innerHTML = t ? `<div class="msg ${ok?'ok':'err'}">${t}</div>` : '';
+  if (t && ms) toastTimer = setTimeout(() => msg(''), ms);
+}
+$('toast').onclick = e => { if (e.target.tagName !== 'A') msg(''); };
+function falta(id, texto) {
+  const el = $(id);
+  el.classList.add('falta');
+  el.scrollIntoView({behavior:'smooth', block:'center'});
+  setTimeout(() => el.focus && el.focus(), 400);
+  el.addEventListener('input', () => el.classList.remove('falta'), {once:true});
+  msg('⚠ ' + texto, false, 6000);
+}
 
 async function enviar() {
-  if (!cur()) return msg('Selecciona o crea una piscina', false);
-  if (!$('tecnico').value.trim()) return msg('Falta el nombre del técnico', false);
-  if (!$('fecha').value) return msg('Falta la fecha', false);
-  const b = $('btnEnviar'); b.disabled = true; b.textContent = 'Enviando…'; msg('');
+  if (!cur()) return falta('piscinaSel', 'Selecciona o crea una piscina');
+  if (!$('fecha').value) return falta('fecha', 'Falta la fecha');
+  if (!$('tecnico').value.trim()) return falta('tecnico', 'Falta el nombre del técnico');
+  const b = $('btnEnviar'); b.disabled = true; b.textContent = 'Enviando…';
+  msg('⏳ Enviando informe' + (S.fotos.length ? ' con ' + S.fotos.length + ' foto(s)' : '') + '…', true);
   try {
     const r = await run('enviarInforme', S.pin, armarInforme());
     msg(`✅ Informe guardado en Drive. <a href="${r.url}" target="_blank">Abrir PDF</a>`, true);
