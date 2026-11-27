@@ -75,7 +75,14 @@ textarea{min-height:80px}
     <button class="btn sec sm" id="btnNueva">＋ Nueva piscina</button>
     <button class="btn sec sm" id="btnEditar">✎ Editar</button>
     <button class="btn sec sm" id="btnResumenOpen">📊 Resumen mensual</button>
+    <button class="btn sec sm" id="btnClaveOpen">🔑 Cambiar clave</button>
   </p>
+  <div id="claveBox" class="hide">
+    <label>Clave actual</label><input id="claveActual" type="password" autocomplete="off" autocapitalize="off">
+    <label>Clave nueva (mínimo 4 caracteres)</label><input id="claveNueva" type="password" autocomplete="off" autocapitalize="off">
+    <label>Repite la clave nueva</label><input id="claveNueva2" type="password" autocomplete="off" autocapitalize="off">
+    <p><button class="btn" id="btnClave">Cambiar clave</button></p>
+  </div>
   <div id="resumenBox" class="hide">
     <label>Mes</label>
     <div class="row"><input id="resMes" type="month"><button class="btn" id="btnResumen" style="flex:0 0 auto">Generar PDF</button></div>
@@ -479,6 +486,21 @@ $('fotoInput').onchange = async e => {
   e.target.value = ''; renderFotos(); guardarFotos();
 };
 $('btnResumenOpen').onclick = () => $('resumenBox').classList.toggle('hide');
+$('btnClaveOpen').onclick = () => $('claveBox').classList.toggle('hide');
+$('btnClave').onclick = async () => {
+  const actual = $('claveActual').value.trim(), nueva = $('claveNueva').value.trim();
+  if (nueva.length < 4) return msg('⚠ La clave nueva debe tener al menos 4 caracteres', false, 6000);
+  if (nueva !== $('claveNueva2').value.trim()) return msg('⚠ Las claves nuevas no coinciden', false, 6000);
+  const b = $('btnClave'); b.disabled = true;
+  try {
+    await run('cambiarPin', actual, nueva);
+    S.pin = nueva; lsSet('bitacora_pin', nueva);
+    ['claveActual','claveNueva','claveNueva2'].forEach(k => $(k).value = '');
+    $('claveBox').classList.add('hide');
+    msg('✅ Clave cambiada. En los otros teléfonos se pedirá la clave nueva.', true, 8000);
+  } catch (e) { msg(e.message === 'PIN incorrecto' ? '⚠ La clave actual no es correcta' : e.message, false, 6000); }
+  b.disabled = false;
+};
 $('btnResumen').onclick = async () => {
   const b = $('btnResumen'), out = $('resMsg');
   if (!cur() || !$('resMes').value) return;
