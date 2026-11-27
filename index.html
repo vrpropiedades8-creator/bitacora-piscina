@@ -308,9 +308,19 @@ const Firma = {
     const pos = e => { const b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
     c.onpointerdown = e => { this.down = true; c.setPointerCapture(e.pointerId); const [a,b] = pos(e); this.x.beginPath(); this.x.moveTo(a,b); };
     c.onpointermove = e => { if (!this.down) return; const [a,b] = pos(e); this.x.lineTo(a,b); this.x.stroke(); S.firmado = true; };
-    c.onpointerup = c.onpointercancel = () => { this.down = false; };
+    c.onpointerup = c.onpointercancel = () => {
+      if (this.down && S.firmado) lsSet('bitacora_firma', c.toDataURL('image/png'));
+      this.down = false;
+    };
+    // Recupera la firma del borrador (por si se recargó la página)
+    const guardada = lsGet('bitacora_firma');
+    if (guardada) {
+      const img = new Image();
+      img.onload = () => { this.x.drawImage(img, 0, 0, r.width, r.height); S.firmado = true; };
+      img.src = guardada;
+    }
   },
-  clear() { this.x.clearRect(0, 0, this.c.width, this.c.height); S.firmado = false; },
+  clear() { this.x.clearRect(0, 0, this.c.width, this.c.height); S.firmado = false; lsDel('bitacora_firma'); },
   data() {
     if (!S.firmado) return '';
     // fondo blanco para que el PDF la muestre bien
@@ -402,12 +412,22 @@ async function enviar() {
   if (!cur()) return falta('piscinaSel', 'Selecciona o crea una piscina');
   if (!$('fecha').value) return falta('fecha', 'Falta la fecha');
   if (!$('tecnico').value.trim()) return falta('tecnico', 'Falta el nombre del técnico');
-  const b = $('btnEnviar'); b.disabled = true; b.textContent = 'Enviando…';
+  const b = $('btnEnviar');
+  // Sin firma: avisar y pedir un segundo toque para enviar igual
+  if (!S.firmado && !b.dataset.sinFirma) {
+    b.dataset.sinFirma = 1; b.textContent = 'Enviar sin firma';
+    $('firma').scrollIntoView({behavior:'smooth', block:'center'});
+    msg('✍ Falta la firma del cliente. Pídele que firme, o toca <b>Enviar sin firma</b>.', false, 8000);
+    setTimeout(() => { if (b.textContent === 'Enviar sin firma') { delete b.dataset.sinFirma; b.textContent = 'Enviar a Drive'; } }, 8000);
+    return;
+  }
+  delete b.dataset.sinFirma;
+  b.disabled = true; b.textContent = 'Enviando…';
   msg('⏳ Enviando informe' + (S.fotos.length ? ' con ' + S.fotos.length + ' foto(s)' : '') + '…', true);
   try {
     const r = await run('enviarInforme', S.pin, armarInforme());
     msg(`✅ Informe guardado en Drive. <a href="${r.url}" target="_blank">Abrir PDF</a>`, true);
-    lsDel('bitacora_draft'); lsDel('bitacora_fotos');
+    lsDel('bitacora_draft'); lsDel('bitacora_fotos'); lsDel('bitacora_firma');
     b.textContent = 'Enviado ✔';
     setTimeout(() => { b.disabled = false; b.textContent = 'Enviar a Drive'; }, 2500);
   } catch (e) {
