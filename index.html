@@ -49,6 +49,8 @@ textarea{min-height:80px}
 .msg{padding:10px 12px;border-radius:8px;margin:10px 0;font-size:14px}
 .msg.ok{background:#ecfdf3;color:#067647}.msg.err{background:#fef3f2;color:#b42318}
 .hide{display:none!important}
+.clave{position:relative}.clave input{padding-right:52px}
+.ojo{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:20px;padding:8px;cursor:pointer}
 #toast{position:fixed;left:16px;right:16px;bottom:78px;z-index:7;max-width:608px;margin:0 auto;box-shadow:0 4px 16px rgba(0,0,0,.25)}
 #toast .msg{margin:0;font-size:15px}
 #toast a{color:inherit;font-weight:700}
@@ -68,7 +70,7 @@ textarea{min-height:80px}
 <section id="pinBox" class="hide">
   <h2>Acceso</h2>
   <label>Clave</label>
-  <input id="pin" type="password" autocomplete="off" autocapitalize="off">
+  <input id="pin" type="password" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false">
   <div id="pinErr" class="msg err hide"></div>
   <p><button class="btn" id="pinOk">Entrar</button></p>
 </section>
@@ -87,9 +89,9 @@ textarea{min-height:80px}
     <button class="btn sec sm" id="btnClaveOpen">🔑 Cambiar clave</button>
   </p>
   <div id="claveBox" class="hide">
-    <label>Clave actual</label><input id="claveActual" type="password" autocomplete="off" autocapitalize="off">
-    <label>Clave nueva (mínimo 4 caracteres)</label><input id="claveNueva" type="password" autocomplete="off" autocapitalize="off">
-    <label>Repite la clave nueva</label><input id="claveNueva2" type="password" autocomplete="off" autocapitalize="off">
+    <label>Clave actual</label><input id="claveActual" type="password" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <label>Clave nueva (mínimo 4 caracteres)</label><input id="claveNueva" type="password" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <label>Repite la clave nueva</label><input id="claveNueva2" type="password" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false">
     <p><button class="btn" id="btnClave">Cambiar clave</button></p>
   </div>
   <div id="resumenBox" class="hide">
@@ -523,6 +525,15 @@ $('btnResumen').onclick = async () => {
 $('btnNuevaVisita').onclick = () => { if ($('btnNuevaVisita').dataset.arm) { limpiar(true); delete $('btnNuevaVisita').dataset.arm; $('btnNuevaVisita').textContent = 'Limpiar'; msg(''); }
   else { $('btnNuevaVisita').dataset.arm = 1; $('btnNuevaVisita').textContent = 'Toca otra vez para borrar'; setTimeout(() => { delete $('btnNuevaVisita').dataset.arm; $('btnNuevaVisita').textContent = 'Limpiar'; }, 3000); } };
 document.addEventListener('input', e => { if (e.target.id === 'tecnico') lsSet('bitacora_tecnico', e.target.value); if (e.target.closest('#app') && !e.target.closest('#piscinaForm')) save(); });
+
+// Botón 👁 para ver la clave mientras se escribe
+document.querySelectorAll('input[type=password]').forEach(inp => {
+  const w = document.createElement('div'); w.className = 'clave';
+  inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'ojo'; b.textContent = '👁'; b.setAttribute('aria-label', 'Mostrar clave');
+  b.onclick = () => { const ver = inp.type === 'password'; inp.type = ver ? 'text' : 'password'; b.textContent = ver ? '🙈' : '👁'; };
+  w.appendChild(b);
+});
 
 // Registrar el service worker solo en la versión publicada (no dentro de Apps Script)
 if (!enAppsScript && 'serviceWorker' in navigator && location.protocol === 'https:') {
